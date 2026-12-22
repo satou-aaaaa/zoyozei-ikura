@@ -103,6 +103,13 @@ const OKSRC = /^https:\/\/www\.nta\.go\.jp\/taxes\/shiraberu\/taxanswer\/zoyo\/4
     const old = G.hardTags("2026-12-23").join() + ";" + G.hardTags("2026-11-18").join();
     check("上級は2026-12-24から前の日の上級と同じ種類を出さない・12/23までの日の上級は元のまま", same.length === 0 && old === "t_big|2026-12-23:h0,k_3110t|2026-12-23:h1,k_510i|2026-12-23:h2;n_120|2026-11-18:h0,i_big|2026-11-18:h1,k_3110t|2026-11-18:h2", `${same.length}日・${old}`);
   }
+  { // 「ちょうど」の5種類は、2026-12-24 以降（と日付のない種）は30回で5通り以上。12/23 までの日は元のまま。答えは表（taxOf）どおり（2026-12-22 磨く回）
+    const ids = ["n_110", "k_310i", "k_310t", "k_510i", "k_410i"], ks = (k) => new Set(Array.from({ length: 30 }, (_, s) => G.keyOf(G.make(`${k}|fun${s}`)))).size;
+    const PAST = { n_110: "30歳の子が、1年間に父からちょうど110万円をもらった。", k_310i: "弟が、1年間に姉からちょうど310万円をもらった。", k_310t: "26歳の子が、1年間に母からちょうど310万円をもらった。", k_510i: "弟が、1年間に兄からちょうど510万円をもらった。", k_410i: "妻が、1年間に夫からちょうど410万円をもらった。" };
+    const bad = ids.filter((k) => ks(k) < 5 || !G.make(`${k}|2026-12-23:d0`).q.startsWith(PAST[k]));
+    const ok = Array.from({ length: 60 }, (_, s) => G.make(`${ids[s % 5]}|fun${s}`)).every((P) => { const g = +P.q.match(/ちょうど([\d,]+)万円/)[1].replace(/,/g, "") * 10000, tab = /^[弟妹兄姉妻夫]が/.test(P.q) ? "ippan" : "tokurei"; return P.tax === G.taxOf(tab, g) && P.amt === g && P.opts.includes(P.ans); });
+    check("ちょうどの5種類は30回で5通り以上（2026-12-24から）・過去の日は元のまま・答えが表（taxOf）どおりで選び肢にある", bad.length === 0 && ok, bad.join(",") || ids.map(ks).join("・"));
+  }
 }
 
 // ---- 2. ファイルの中身 ----

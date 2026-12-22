@@ -113,7 +113,23 @@
       return { type: "act", q: `${sentence}　贈与税はいくら？`, opts, ans: label(ans), rev: false, full, amt: gift, tax: ans, grp, v: `${gift}` };
     };
   }
+  // 「ちょうど」の4種類（n_110・k_310i・k_310t・k_510i・k_410i）は、前は金額も人も決まっていて、30回作っても1〜4通りだった。
+  // 2026-12-24 以降の日と日付のない種（練習・とことん）は、段の境目（110万円＋表の段の上限）と人を変えて出す。過去の日は変えない（2026-12-22 磨く回）。
+  const WIDE_FROM = "2026-12-24", CUT = { ippan: [200, 300, 400, 600, 1000, 1500, 3000], tokurei: [200, 400, 600, 1000, 1500, 3000, 4500] };
+  const PAIR = { sib: [["弟", "姉"], ["弟", "兄"], ["妹", "姉"], ["妹", "兄"], ["兄", "弟"], ["姉", "妹"]], sp: [["妻", "夫"], ["夫", "妻"]] };
+  const wideMaker = (id, tab, who) => (R) => {
+    const cut = id === "n_110" ? 0 : CUT[tab][ri(R, 0, CUT[tab].length - 1)], gift = KISO + cut * MAN;
+    let sent;
+    if (who === "child") { const age = ri(R, 20, 50), pa = ["父", "母"][ri(R, 0, 1)]; sent = `${age}歳の子が、1年間に${pa}からちょうど＄をもらった。`; }
+    else { const [a, b] = PAIR[who][ri(R, 0, PAIR[who].length - 1)]; sent = `${a}が、1年間に${b}からちょうど＄をもらった。`; }
+    const P = maker(id, tab, sent, gift, gift, 1)(R);
+    P.look = cut ? `110万円を引いた額が、段の境目の${cut}万円ちょうどなら？（境目は「以下」の段）` : "基礎控除の110万円「以下」ならどうなる？";
+    return P;
+  };
+  const WIDE = { n_110: wideMaker("n_110", "tokurei", "child"), k_310i: wideMaker("k_310i", "ippan", "sib"), k_310t: wideMaker("k_310t", "tokurei", "child"), k_510i: wideMaker("k_510i", "ippan", "sib"), k_410i: wideMaker("k_410i", "ippan", "sp") };
+  const isWide = (tag) => { const d = (String(tag).split("|")[1] || "").slice(0, 10); return !/^\d{4}-\d{2}-\d{2}$/.test(d) || d >= WIDE_FROM; };
   const KINDS = D.map(([id, lv, tab, sent, lo, hi, step, look]) => { const grp = hi <= KISO ? "nashi" : tab; return { id, lv, grp, tab, col: "z", sent, lo, hi, step, look, src: ["z"], name: GROUPS[grp].name + "：" + sent.replace(/＄/, "○円").slice(0, 24) + "…", key: grp === "nashi" ? "基礎控除は110万円（1年間の合計）" : `${GROUPS[grp].name}（${GROUPS[grp].sub}）`, why: GRP_WHY[grp], make: maker(id, tab, sent, lo, hi, step) }; });
+  KINDS.forEach((k) => { if (WIDE[k.id] && k.id !== "n_110") { k.lo = KISO + 200 * MAN; k.hi = KISO + CUT[k.tab][CUT[k.tab].length - 1] * MAN; } }); // 範囲の記録（新しい出し方の金額が入る範囲。qa が見る）
   const BY = Object.fromEntries(KINDS.map((k) => [k.id, k]));
   const kindsOf = (lv) => KINDS.filter((k) => k.lv === lv).map((k) => k.id);
   const GRP_OF = Object.fromEntries(KINDS.map((k) => [k.id, k.grp]));
@@ -129,7 +145,7 @@
   function make(tag) {
     const [kind] = String(tag).split("|"), k = BY[kind];
     if (!k) return null;
-    const p = k.make(rng(seedOf(tag)), k.lv);
+    const p = (WIDE[kind] && isWide(tag) ? WIDE[kind] : k.make)(rng(seedOf(tag)), k.lv);
     return { tag, kind, lv: k.lv, name: k.name, look: k.look, key: k.key, why: k.why, grp: k.grp, gwhy: GRP_WHY[k.grp], media: MEDIA[k.col], src: k.src.map((s) => SRC[s]), ...p };
   }
   const keyOf = (P) => `${P.kind}:${P.q}:${P.opts.slice().sort().join("/")}`;
