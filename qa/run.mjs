@@ -97,6 +97,12 @@ const OKSRC = /^https:\/\/www\.nta\.go\.jp\/taxes\/shiraberu\/taxanswer\/zoyo\/4
   // 過去の日の問題が変わらない（data.js を直したときの見張り。値は 2026-11-18 の分）
   const P0 = G.make(G.dailyTags("2026-11-18")[0]);
   check("第1回（2026-11-18）の1問目が作ったときのまま（並べ替え・削除で過去の日の問題を変えない）", `${P0.kind}:${P0.v}` === PIN, `${P0.kind}:${P0.v}`);
+  { // 2026-12-24 からの上級は前の日の上級と同じ種類を出さない。12/23 までの日の上級は変えない（2026-12-22 磨く回：前は22%が前の日と同じ種類）
+    const kinds = (d) => G.hardTags(d).map((t) => t.split("|")[0]), same = [];
+    for (let i = 1; i < 365 * 3; i++) { const d = new Date(Date.parse("2026-12-24") + i * 864e5).toISOString().slice(0, 10), y = new Date(Date.parse(d) - 864e5).toISOString().slice(0, 10); if (kinds(d).some((k) => kinds(y).includes(k))) same.push(d); }
+    const old = G.hardTags("2026-12-23").join() + ";" + G.hardTags("2026-11-18").join();
+    check("上級は2026-12-24から前の日の上級と同じ種類を出さない・12/23までの日の上級は元のまま", same.length === 0 && old === "t_big|2026-12-23:h0,k_3110t|2026-12-23:h1,k_510i|2026-12-23:h2;n_120|2026-11-18:h0,i_big|2026-11-18:h1,k_3110t|2026-11-18:h2", `${same.length}日・${old}`);
+  }
 }
 
 // ---- 2. ファイルの中身 ----
